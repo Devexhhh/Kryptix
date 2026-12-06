@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { AnimatePresence, MotionConfig } from "motion/react";
+import { IconContext } from "@phosphor-icons/react";
+import { PageTransition } from "./components/motion";
 import { NavbarComponent, GITHUB_URL } from "./components/Navbar";
 import { Logo } from "./components/Logo";
 import { useLocalStorage } from "./hooks/useLocalStorage";
@@ -54,15 +57,21 @@ export default function App() {
     };
 
     return (
+        <MotionConfig reducedMotion="user">
+        <IconContext.Provider value={{ weight: "duotone" }}>
         <div className="min-h-screen flex flex-col bg-ink text-paper">
             <NavbarComponent route={route} navigate={navigate} onClearAll={handleClearAll} hasSavedData={!!mnemonic} />
 
             <div className="flex-1">
-                {route === "home" ? (
-                    <Landing hasSession={!!mnemonic} openApp={openApp} adoptPhrase={adoptPhrase} />
-                ) : (
-                    <Generator chain={chain} setChain={setChain} mnemonic={mnemonic} setMnemonic={setMnemonic} sessionKey={sessionKey} />
-                )}
+                <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo({ top: 0 })}>
+                    <PageTransition key={route}>
+                        {route === "home" ? (
+                            <Landing hasSession={!!mnemonic} openApp={openApp} adoptPhrase={adoptPhrase} />
+                        ) : (
+                            <Generator chain={chain} setChain={setChain} mnemonic={mnemonic} setMnemonic={setMnemonic} sessionKey={sessionKey} />
+                        )}
+                    </PageTransition>
+                </AnimatePresence>
             </div>
 
             <footer className="border-t border-line">
@@ -80,5 +89,7 @@ export default function App() {
                 </div>
             </footer>
         </div>
+        </IconContext.Provider>
+        </MotionConfig>
     );
 }

@@ -1,16 +1,20 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Check, Copy, ExternalLink, Eye, EyeOff, QrCode, Trash2, Wallet as WalletIcon } from "lucide-react";
+import { Check, Copy, ArrowSquareOut, Eye, EyeSlash, QrCode, Trash, Wallet as WalletIcon } from "@phosphor-icons/react";
 import type { ChainMeta, DerivedWallet } from "@/lib/derive";
+import { EASE, ScrambleText, SwapIcon } from "./motion";
 
 interface WalletCardProps {
     wallet: DerivedWallet;
     position: number;
     chain: ChainMeta;
+    /** True for a wallet created during this visit: its address scrambles into place. */
+    fresh?: boolean;
     onRemove: () => void;
 }
 
-export function WalletCard({ wallet, position, chain, onRemove }: WalletCardProps) {
+export function WalletCard({ wallet, position, chain, fresh, onRemove }: WalletCardProps) {
     const [revealed, setRevealed] = useState(false);
     const [showQr, setShowQr] = useState(false);
     const [copied, setCopied] = useState<"address" | "key" | null>(null);
@@ -29,7 +33,19 @@ export function WalletCard({ wallet, position, chain, onRemove }: WalletCardProp
     };
 
     return (
-        <article className="border border-line hover:border-white/15 transition-colors">
+        <article className="relative border border-line hover:border-white/15 transition-colors overflow-hidden">
+            {fresh && (
+                // One-time sweep of the chain colour across a newly derived wallet
+                <motion.span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/3"
+                    style={{ background: `linear-gradient(90deg, transparent, ${chain.color}22, transparent)` }}
+                    initial={{ x: "-100%" }}
+                    animate={{ x: "400%" }}
+                    transition={{ duration: 1.1, ease: EASE, delay: 0.1 }}
+                />
+            )}
+
             <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/[0.06] bg-white/[0.015]">
                 <div className="flex items-center gap-3 min-w-0">
                     <span
@@ -43,26 +59,43 @@ export function WalletCard({ wallet, position, chain, onRemove }: WalletCardProp
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                     <IconButton label={showQr ? "Hide QR code" : "Show address QR code"} onClick={() => setShowQr((v) => !v)} active={showQr}>
-                        <QrCode className="w-4 h-4" />
+                        <QrCode className="w-[18px] h-[18px]" />
                     </IconButton>
                     <a
                         href={chain.explorer(wallet.address)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-1.5 text-faint hover:text-zinc-200 transition-colors"
+                        className="group p-1.5 text-faint hover:text-zinc-200"
                         title={`Open in ${chain.name} explorer`}
                         aria-label={`Open in ${chain.name} explorer`}
                     >
-                        <ExternalLink className="w-4 h-4" />
+                        <ArrowSquareOut className="w-[18px] h-[18px] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </a>
                     <button
                         onClick={remove}
-                        className={`ml-1 flex items-center gap-1.5 p-1.5 text-xs transition-colors cursor-pointer ${confirmRemove ? "text-red-400" : "text-faint hover:text-red-400"}`}
+                        className={`ml-1 flex items-center gap-1.5 p-1.5 text-xs cursor-pointer ${confirmRemove ? "text-red-400" : "text-faint hover:text-red-400"}`}
                         title="Remove wallet"
                         aria-label="Remove wallet"
                     >
-                        <Trash2 className="w-4 h-4" />
-                        {confirmRemove && <span>Remove?</span>}
+                        <motion.span
+                            className="inline-flex"
+                            animate={confirmRemove ? { rotate: [0, -14, 12, -8, 0] } : { rotate: 0 }}
+                            transition={{ duration: 0.45 }}
+                        >
+                            <Trash weight={confirmRemove ? "fill" : "duotone"} className="w-[18px] h-[18px]" />
+                        </motion.span>
+                        <AnimatePresence>
+                            {confirmRemove && (
+                                <motion.span
+                                    initial={{ opacity: 0, width: 0 }}
+                                    animate={{ opacity: 1, width: "auto" }}
+                                    exit={{ opacity: 0, width: 0 }}
+                                    className="overflow-hidden whitespace-nowrap"
+                                >
+                                    Remove?
+                                </motion.span>
+                            )}
+                        </AnimatePresence>
                     </button>
                 </div>
             </header>
@@ -70,43 +103,77 @@ export function WalletCard({ wallet, position, chain, onRemove }: WalletCardProp
             <div className="flex">
                 <div className="flex-1 min-w-0 divide-y divide-white/[0.06]">
                     <Field label="Address">
-                        <span className="flex-1 font-mono text-xs sm:text-sm text-zinc-200 break-all">{wallet.address}</span>
+                        {fresh ? (
+                            <ScrambleText text={wallet.address} duration={650} className="flex-1 font-mono text-xs sm:text-sm text-zinc-200 break-all" />
+                        ) : (
+                            <span className="flex-1 font-mono text-xs sm:text-sm text-zinc-200 break-all">{wallet.address}</span>
+                        )}
                         <IconButton label="Copy address" onClick={() => copy(wallet.address, "address")}>
-                            {copied === "address" ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                            <SwapIcon swapKey={copied === "address" ? "done" : "copy"}>
+                                {copied === "address" ? <Check weight="bold" className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                            </SwapIcon>
                         </IconButton>
                     </Field>
                     <Field label="Private key">
-                        <span
-                            className={`flex-1 font-mono text-xs sm:text-sm min-w-0 ${revealed ? "text-zinc-200 break-all" : "text-faint tracking-[0.15em] truncate"}`}
-                        >
-                            {revealed ? wallet.privateKey : "•".repeat(32)}
-                        </span>
+                        {revealed ? (
+                            <ScrambleText text={wallet.privateKey} duration={480} className="flex-1 min-w-0 font-mono text-xs sm:text-sm text-zinc-200 break-all" />
+                        ) : (
+                            <span className="flex-1 min-w-0 font-mono text-xs sm:text-sm text-faint tracking-[0.15em] truncate">{"•".repeat(32)}</span>
+                        )}
                         <IconButton label={revealed ? "Hide private key" : "Reveal private key"} onClick={() => setRevealed((v) => !v)}>
-                            {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            <SwapIcon swapKey={revealed ? "hide" : "show"}>
+                                {revealed ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            </SwapIcon>
                         </IconButton>
                         <IconButton label="Copy private key" onClick={() => copy(wallet.privateKey, "key")}>
-                            {copied === "key" ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                            <SwapIcon swapKey={copied === "key" ? "done" : "copy"}>
+                                {copied === "key" ? <Check weight="bold" className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                            </SwapIcon>
                         </IconButton>
                     </Field>
                 </div>
 
-                {showQr && (
-                    <div className="hidden sm:flex flex-col items-center justify-center gap-2 p-4 border-l border-line animate-fade-in-up">
-                        <div className="bg-white p-2">
-                            <QRCodeSVG value={wallet.address} size={104} level="M" />
-                        </div>
-                        <span className="text-[11px] text-faint">Scan to receive</span>
-                    </div>
-                )}
+                <AnimatePresence initial={false}>
+                    {showQr && (
+                        <motion.div
+                            key="qr"
+                            className="hidden sm:flex flex-col items-center justify-center gap-2 border-l border-line overflow-hidden"
+                            initial={{ width: 0, opacity: 0 }}
+                            animate={{ width: 152, opacity: 1 }}
+                            exit={{ width: 0, opacity: 0 }}
+                            transition={{ duration: 0.32, ease: EASE }}
+                        >
+                            <motion.div
+                                className="bg-white p-2"
+                                initial={{ scale: 0.6, rotate: -8 }}
+                                animate={{ scale: 1, rotate: 0 }}
+                                transition={{ type: "spring", stiffness: 300, damping: 20, delay: 0.08 }}
+                            >
+                                <QRCodeSVG value={wallet.address} size={104} level="M" />
+                            </motion.div>
+                            <span className="text-[11px] text-faint whitespace-nowrap">Scan to receive</span>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
-            {showQr && (
-                <div className="sm:hidden flex flex-col items-center gap-2 p-4 border-t border-line">
-                    <div className="bg-white p-2">
-                        <QRCodeSVG value={wallet.address} size={140} level="M" />
-                    </div>
-                    <span className="text-[11px] text-faint">Scan to receive</span>
-                </div>
-            )}
+
+            <AnimatePresence initial={false}>
+                {showQr && (
+                    <motion.div
+                        key="qr-mobile"
+                        className="sm:hidden flex flex-col items-center gap-2 border-t border-line overflow-hidden"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.3, ease: EASE }}
+                    >
+                        <div className="bg-white p-2 mt-4">
+                            <QRCodeSVG value={wallet.address} size={140} level="M" />
+                        </div>
+                        <span className="text-[11px] text-faint mb-4">Scan to receive</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </article>
     );
 }
@@ -126,7 +193,7 @@ function IconButton({ label, onClick, active, children }: { label: string; onCli
             onClick={onClick}
             title={label}
             aria-label={label}
-            className={`p-1.5 shrink-0 transition-colors cursor-pointer ${active ? "text-white" : "text-faint hover:text-zinc-200"}`}
+            className={`p-1.5 shrink-0 cursor-pointer ${active ? "text-white" : "text-faint hover:text-zinc-200"}`}
         >
             {children}
         </button>
@@ -135,14 +202,20 @@ function IconButton({ label, onClick, active, children }: { label: string; onCli
 
 export function EmptyState({ color, message }: { color: string; message: string }) {
     return (
-        <div className="border border-dashed border-white/[0.08] py-12 sm:py-14 flex flex-col items-center justify-center gap-3">
-            <span
-                className="w-11 h-11 border flex items-center justify-center"
+        <motion.div
+            className="border border-dashed border-white/[0.08] py-12 sm:py-14 flex flex-col items-center justify-center gap-3"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+        >
+            <motion.span
+                className="w-12 h-12 border flex items-center justify-center"
                 style={{ borderColor: `${color}30`, backgroundColor: `${color}0a`, color }}
+                animate={{ y: [0, -4, 0] }}
+                transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
             >
-                <WalletIcon className="w-5 h-5" strokeWidth={1.5} />
-            </span>
+                <WalletIcon className="w-6 h-6" />
+            </motion.span>
             <p className="text-sm text-muted">{message}</p>
-        </div>
+        </motion.div>
     );
 }

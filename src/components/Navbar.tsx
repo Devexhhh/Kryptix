@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Menu, Trash2, X } from "lucide-react";
+import { List, Trash, X } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE, SwapIcon } from "./motion";
 import { Logo } from "./Logo";
 import type { Route } from "@/hooks/useHashRoute";
 
@@ -39,7 +41,7 @@ export const NavbarComponent = ({ route, navigate, onClearAll, hasSavedData }: N
         const scroll = () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
         if (route !== "home") {
             navigate("home");
-            setTimeout(scroll, 60);
+            setTimeout(scroll, 520); // after the page transition
         } else {
             scroll();
         }
@@ -53,7 +55,7 @@ export const NavbarComponent = ({ route, navigate, onClearAll, hasSavedData }: N
                 : "border-line text-muted hover:border-red-500/30 hover:text-red-400"
                 }`}
         >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash className="w-3.5 h-3.5" />
             {showConfirm ? "Click again to clear" : "Clear session"}
         </button>
     );
@@ -107,13 +109,22 @@ export const NavbarComponent = ({ route, navigate, onClearAll, hasSavedData }: N
                         aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
                         aria-expanded={mobileMenuOpen}
                     >
-                        {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                        <SwapIcon swapKey={mobileMenuOpen ? "close" : "open"}>
+                            {mobileMenuOpen ? <X weight="bold" className="w-5 h-5" /> : <List weight="bold" className="w-5 h-5" />}
+                        </SwapIcon>
                     </button>
                 </div>
             </div>
 
+            <AnimatePresence>
             {mobileMenuOpen && (
-                <div className="md:hidden border-t border-line bg-black">
+                <motion.div
+                    className="md:hidden border-t border-line bg-black overflow-hidden"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.28, ease: EASE }}
+                >
                     <div className="px-4 py-3 flex flex-col">
                         {SECTIONS.map((s) => (
                             <button
@@ -138,8 +149,9 @@ export const NavbarComponent = ({ route, navigate, onClearAll, hasSavedData }: N
                             <div className="mt-3">{clearButton}</div>
                         )}
                     </div>
-                </div>
+                </motion.div>
             )}
+            </AnimatePresence>
         </header>
     );
 };

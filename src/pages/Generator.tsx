@@ -1,4 +1,6 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE } from "@/components/motion";
 import { SeedPhraseGenerator } from "@/components/SeedPhrase";
 import { WalletList } from "@/components/WalletList";
 import { ChainMark } from "@/components/Logo";
@@ -30,16 +32,20 @@ export function Generator({ chain, setChain, mnemonic, setMnemonic, sessionKey }
                                 >
                                     <ChainMark chain={id} className="w-4 h-4" />
                                     {CHAINS[id].name}
-                                    <span
-                                        className="absolute left-3 right-3 -bottom-3 h-px transition-opacity"
-                                        style={{ background: CHAINS[id].color, opacity: active ? 1 : 0 }}
-                                    />
+                                    {active && (
+                                        <motion.span
+                                            layoutId="chain-underline"
+                                            className="absolute left-3 right-3 -bottom-3 h-[2px]"
+                                            style={{ background: CHAINS[id].color }}
+                                            transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                                        />
+                                    )}
                                 </button>
                             );
                         })}
                     </div>
                     <span className="hidden sm:flex items-center gap-2 text-xs text-muted">
-                        <ShieldCheck className="w-3.5 h-3.5 text-safe" />
+                        <ShieldCheck className="w-4 h-4 text-safe" />
                         Saved in this browser only
                     </span>
                 </div>
@@ -52,7 +58,17 @@ export function Generator({ chain, setChain, mnemonic, setMnemonic, sessionKey }
 
                 {mnemonic ? (
                     <Step n="02" title="Derived wallets" body={`Path ${CHAINS[chain].pathTemplate} on the ${CHAINS[chain].curve} curve.`} last>
-                        <WalletList key={`${chain}-${sessionKey}`} chain={chain} mnemonic={mnemonic} />
+                        <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                                key={`${chain}-${sessionKey}`}
+                                initial={{ opacity: 0, x: 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: -16 }}
+                                transition={{ duration: 0.25, ease: EASE }}
+                            >
+                                <WalletList chain={chain} mnemonic={mnemonic} />
+                            </motion.div>
+                        </AnimatePresence>
                     </Step>
                 ) : (
                     <Step n="02" title="Derived wallets" body="Available once you have a phrase." last muted>

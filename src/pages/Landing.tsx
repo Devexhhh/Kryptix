@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { generateMnemonic } from "bip39";
-import { ArrowRight, Check, ChevronDown, Github, Minus, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, CaretDown, GithubLogo, Minus, Plus, ArrowsClockwise, WifiSlash, HardDrives, EyeClosed, CodeBlock, DiceFive, TreeStructure, Export, type Icon } from "@phosphor-icons/react";
+import { motion } from "motion/react";
 import DotGrid from "@/components/reactbits/DotGrid";
 import DecryptedText from "@/components/reactbits/DecryptedText";
 import SpotlightCard from "@/components/reactbits/SpotlightCard";
@@ -67,19 +68,19 @@ function Hero({ hasSession, openApp, adoptPhrase }: LandingProps) {
                         <Magnet padding={60} magnetStrength={3} maxOffset={10}>
                             <button
                                 onClick={() => openApp()}
-                                className="flex items-center gap-2 bg-white text-black text-sm font-semibold px-6 py-3 hover:bg-zinc-200 transition-colors cursor-pointer"
+                                className="group flex items-center gap-2 bg-white text-black text-sm font-semibold px-6 py-3 hover:bg-zinc-200 transition-colors cursor-pointer"
                             >
                                 {hasSession ? "Resume your session" : "Open the generator"}
-                                <ArrowRight className="w-4 h-4" />
+                                <ArrowRight weight="bold" className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
                             </button>
                         </Magnet>
                         <a
                             href={GITHUB_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 border border-white/15 text-sm text-zinc-200 px-5 py-3 hover:border-white/35 hover:text-white transition-colors"
+                            className="group flex items-center gap-2 border border-white/15 text-sm text-zinc-200 px-5 py-3 hover:border-white/35 hover:text-white transition-colors"
                         >
-                            <Github className="w-4 h-4" />
+                            <GithubLogo className="w-4 h-4 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" />
                             Read the source
                         </a>
                     </div>
@@ -95,13 +96,25 @@ function Hero({ hasSession, openApp, adoptPhrase }: LandingProps) {
                                 className="flex items-center gap-1.5 text-xs text-muted hover:text-white transition-colors cursor-pointer"
                                 aria-label="Generate another example phrase"
                             >
-                                <RefreshCw className="w-3.5 h-3.5" />
+                                <motion.span
+                                    className="inline-flex"
+                                    animate={{ rotate: round * 360 }}
+                                    transition={{ type: "spring", stiffness: 180, damping: 18 }}
+                                >
+                                    <ArrowsClockwise weight="bold" className="w-3.5 h-3.5" />
+                                </motion.span>
                                 Another
                             </button>
                         </div>
                         <ol className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-line" key={round}>
                             {phrase.split(" ").map((word, i) => (
-                                <li key={i} className="flex items-baseline gap-3 bg-black px-4 sm:px-5 py-3.5">
+                                <motion.li
+                                    key={i}
+                                    className="flex items-baseline gap-3 bg-black px-4 sm:px-5 py-3.5"
+                                    initial={round === 0 ? false : { opacity: 0, y: 6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: i * 0.035, duration: 0.3 }}
+                                >
                                     <span className="font-mono text-[11px] text-faint w-4 tabular-nums">{i + 1}</span>
                                     <DecryptedText
                                         text={word}
@@ -113,7 +126,7 @@ function Hero({ hasSession, openApp, adoptPhrase }: LandingProps) {
                                         className="font-mono text-[15px] text-white"
                                         encryptedClassName="font-mono text-[15px] text-faint"
                                     />
-                                </li>
+                                </motion.li>
                             ))}
                         </ol>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-t border-line">
@@ -136,16 +149,19 @@ function Hero({ hasSession, openApp, adoptPhrase }: LandingProps) {
 
 /* ── How it works ─────────────────────────────────────────────────────────── */
 
-const STEPS = [
+const STEPS: { icon: Icon; title: string; body: string }[] = [
     {
+        icon: DiceFive,
         title: "Create a recovery phrase",
         body: "128 or 256 bits of randomness from your browser's crypto API become 12 or 24 BIP-39 words. You can also import a phrase you already own.",
     },
     {
+        icon: TreeStructure,
         title: "Derive wallets from it",
         body: "Each wallet sits at its own BIP-44 path, so the same phrase always rebuilds the same addresses in any compatible wallet.",
     },
     {
+        icon: Export,
         title: "Copy, scan or export",
         body: "Copy an address, show its QR code, open it in an explorer, or export every address as JSON. Private keys stay hidden until you ask.",
     },
@@ -159,7 +175,10 @@ function HowItWorks() {
                 <ol className="mt-12 grid grid-cols-1 md:grid-cols-3 border-t border-line">
                     {STEPS.map((s, i) => (
                         <li key={s.title} className="pt-6 pb-2 md:pr-8 md:[&:not(:first-child)]:pl-8 md:[&:not(:first-child)]:border-l border-line max-md:border-b max-md:pb-8 max-md:last:border-b-0">
-                            <span className="font-mono text-sm text-faint">{i + 1}</span>
+                            <div className="flex items-center justify-between">
+                                <span className="font-mono text-sm text-faint">{i + 1}</span>
+                                <s.icon className="w-7 h-7 text-zinc-300" />
+                            </div>
                             <h3 className="mt-3 text-lg font-semibold text-white tracking-tight">{s.title}</h3>
                             <p className="mt-2 text-[15px] text-muted leading-relaxed">{s.body}</p>
                         </li>
@@ -332,11 +351,11 @@ function Chains({ openApp }: { openApp: (chain?: ChainId) => void }) {
 
 /* ── Security ─────────────────────────────────────────────────────────────── */
 
-const GUARANTEES = [
-    ["No network calls for keys", "Phrases and keys are made with the Web Crypto API inside this tab. There is no backend to send them to."],
-    ["Stored only on this device", "Your session lives in this browser's local storage so a refresh doesn't lose it. Clear session wipes it."],
-    ["Hidden until you ask", "The phrase is blurred and private keys are masked until you reveal them. Exports contain addresses only."],
-    ["Open source", "Every line that touches a key is public, so you can read it, build it and run it yourself."],
+const GUARANTEES: [Icon, string, string][] = [
+    [WifiSlash, "No network calls for keys", "Phrases and keys are made with the Web Crypto API inside this tab. There is no backend to send them to."],
+    [HardDrives, "Stored only on this device", "Your session lives in this browser's local storage so a refresh doesn't lose it. Clear session wipes it."],
+    [EyeClosed, "Hidden until you ask", "The phrase is blurred and private keys are masked until you reveal them. Exports contain addresses only."],
+    [CodeBlock, "Open source", "Every line that touches a key is public, so you can read it, build it and run it yourself."],
 ];
 
 function Security() {
@@ -348,9 +367,9 @@ function Security() {
                 </div>
                 <div className="lg:col-span-8">
                     <ul className="grid grid-cols-1 sm:grid-cols-2 border-t border-l border-line">
-                        {GUARANTEES.map(([title, body]) => (
+                        {GUARANTEES.map(([GIcon, title, body]) => (
                             <li key={title} className="p-6 border-r border-b border-line">
-                                <Check className="w-4 h-4 text-safe" />
+                                <GIcon className="w-6 h-6 text-safe" />
                                 <h3 className="mt-4 text-base font-semibold text-white">{title}</h3>
                                 <p className="mt-1.5 text-sm text-muted leading-relaxed">{body}</p>
                             </li>
@@ -388,7 +407,7 @@ function Faq() {
                         <details key={q} className="group border-b border-line">
                             <summary className="flex items-center justify-between gap-6 py-5 cursor-pointer text-base text-zinc-100 hover:text-white">
                                 {q}
-                                <ChevronDown className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-180" />
+                                <CaretDown className="w-4 h-4 text-muted shrink-0 transition-transform group-open:rotate-180" />
                             </summary>
                             <p className="pb-6 -mt-1 text-[15px] text-muted leading-relaxed max-w-2xl">{a}</p>
                         </details>
@@ -410,10 +429,10 @@ function ClosingCta({ hasSession, openApp }: { hasSession: boolean; openApp: (c?
                 </h2>
                 <button
                     onClick={() => openApp()}
-                    className="self-start md:self-auto flex items-center gap-2 bg-white text-black text-sm font-semibold px-6 py-3 hover:bg-zinc-200 transition-colors cursor-pointer"
+                    className="group self-start md:self-auto flex items-center gap-2 bg-white text-black text-sm font-semibold px-6 py-3 hover:bg-zinc-200 transition-colors cursor-pointer"
                 >
                     {hasSession ? "Resume your session" : "Open the generator"}
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight weight="bold" className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
                 </button>
             </div>
         </section>

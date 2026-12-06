@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE, ScrambleText, SwapIcon, SwapText } from "./motion";
 import { generateMnemonic, validateMnemonic, wordlists } from "bip39";
-import { AlertTriangle, Check, Copy, Eye, EyeOff, KeyRound, RefreshCw, Upload } from "lucide-react";
+import { Warning, Check, Copy, Eye, EyeSlash, Key, ArrowsClockwise, TrayArrowUp } from "@phosphor-icons/react";
 
 interface SeedPhraseGeneratorProps {
     mnemonic: string;
@@ -18,6 +20,7 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
     const [importText, setImportText] = useState("");
     const [importError, setImportError] = useState<string | null>(null);
     const [confirmReplace, setConfirmReplace] = useState(false);
+    const [spins, setSpins] = useState(0);
 
     const words = mnemonic ? mnemonic.split(" ") : [];
 
@@ -35,6 +38,7 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
     const generate = () =>
         guard(() => {
             setMnemonic(generateMnemonic(STRENGTH[wordCount]));
+            setSpins((n) => n + 1);
             setRevealed(false);
         });
 
@@ -90,17 +94,30 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
                             role="tab"
                             aria-selected={mode === m}
                             onClick={() => { setMode(m); setImportError(null); }}
-                            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${mode === m ? "bg-white text-black" : "text-muted hover:text-white"}`}
+                            className={`relative flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer ${mode === m ? "text-black" : "text-muted hover:text-white"}`}
                         >
-                            {m === "generate" ? <KeyRound className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
-                            {m === "generate" ? "Generate" : "Import"}
+                            {mode === m && (
+                                <motion.span layoutId="phrase-mode" className="absolute inset-0 bg-white" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                            )}
+                            <span className="relative flex items-center gap-1.5">
+                                {m === "generate" ? <Key className="w-3.5 h-3.5" /> : <TrayArrowUp className="w-3.5 h-3.5" />}
+                                {m === "generate" ? "Generate" : "Import"}
+                            </span>
                         </button>
                     ))}
                 </div>
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
             {mode === "generate" && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <motion.div
+                    key="generate"
+                    className="flex flex-col sm:flex-row sm:items-center gap-3"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: EASE }}
+                >
                     <div className="flex items-center gap-3 text-sm text-muted">
                         <span>Length</span>
                         <div className="flex border border-line">
@@ -109,25 +126,43 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
                                     key={n}
                                     onClick={() => setWordCount(n)}
                                     aria-pressed={wordCount === n}
-                                    className={`px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer ${wordCount === n ? "bg-white/10 text-white" : "hover:text-white"}`}
+                                    className={`relative px-3 py-1.5 font-mono text-xs cursor-pointer ${wordCount === n ? "text-white" : "hover:text-white"}`}
                                 >
-                                    {n} words
+                                    {wordCount === n && (
+                                        <motion.span layoutId="phrase-length" className="absolute inset-0 bg-white/10" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                                    )}
+                                    <span className="relative">{n} words</span>
                                 </button>
                             ))}
                         </div>
                     </div>
                     <button
                         onClick={generate}
-                        className={`sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
+                        className={`sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold cursor-pointer ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
                     >
-                        <RefreshCw className="w-4 h-4" />
-                        {confirmReplace ? "Replaces phrase and wallets. Click again" : mnemonic ? "Generate new phrase" : "Generate phrase"}
+                        <motion.span
+                            className="inline-flex"
+                            animate={{ rotate: spins * 360 }}
+                            transition={{ type: "spring", stiffness: 140, damping: 16 }}
+                        >
+                            <ArrowsClockwise weight="bold" className="w-4 h-4" />
+                        </motion.span>
+                        <SwapText swapKey={confirmReplace ? "confirm" : mnemonic ? "new" : "first"}>
+                            {confirmReplace ? "Replaces phrase and wallets. Click again" : mnemonic ? "Generate new phrase" : "Generate phrase"}
+                        </SwapText>
                     </button>
-                </div>
+                </motion.div>
             )}
 
             {mode === "import" && (
-                <div className="space-y-3">
+                <motion.div
+                    key="import"
+                    className="space-y-3"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: EASE }}
+                >
                     <label htmlFor="import-phrase" className="text-sm text-muted">
                         Paste or type your 12 or 24 words, separated by spaces
                     </label>
@@ -142,28 +177,43 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
                         placeholder="word1 word2 word3 …"
                     />
                     {importError && (
-                        <p className="text-sm text-red-400 flex items-start gap-2" role="alert">
-                            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                        <motion.p
+                            key={importError}
+                            className="text-sm text-red-400 flex items-start gap-2"
+                            role="alert"
+                            initial={{ opacity: 0, x: 0 }}
+                            animate={{ opacity: 1, x: [0, -6, 5, -3, 0] }}
+                            transition={{ duration: 0.4 }}
+                        >
+                            <Warning weight="fill" className="w-4 h-4 mt-0.5 shrink-0" />
                             {importError}
-                        </p>
+                        </motion.p>
                     )}
                     <div className="flex justify-end">
                         <button
                             onClick={importPhrase}
                             disabled={!importText.trim()}
-                            className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
+                            className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
                         >
-                            <Upload className="w-4 h-4" />
-                            {confirmReplace ? "Replaces phrase and wallets. Click again" : "Import phrase"}
+                            <TrayArrowUp className="w-4 h-4" />
+                            <SwapText swapKey={confirmReplace ? "confirm" : "import"}>
+                                {confirmReplace ? "Replaces phrase and wallets. Click again" : "Import phrase"}
+                            </SwapText>
                         </button>
                     </div>
-                </div>
+                </motion.div>
             )}
+            </AnimatePresence>
 
             {mnemonic && (
-                <div className="border border-line">
+                <motion.div
+                    className="border border-line"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease: EASE }}
+                >
                     <div className="flex items-start sm:items-center gap-3 px-4 sm:px-5 py-3 border-b border-line bg-amber-500/[0.04]">
-                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                        <Warning className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
                         <span className="text-sm text-amber-300/90">
                             Never paste this phrase into a website or share it in a message.
                         </span>
@@ -171,52 +221,83 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
 
                     <div className="relative p-3 sm:p-5">
                         <ol
+                            key={mnemonic}
                             className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 sm:gap-2 transition-[filter] duration-300 ${!revealed ? "blur-md select-none pointer-events-none" : ""}`}
                             aria-hidden={!revealed}
                         >
                             {words.map((word, i) => (
-                                <li key={i} className="flex items-center gap-3 border border-white/[0.07] bg-white/[0.02] px-3 sm:px-4 py-2.5">
+                                // Each new phrase deals its words in, one after another
+                                <motion.li
+                                    key={i}
+                                    className="flex items-center gap-3 border border-white/[0.07] bg-white/[0.02] px-3 sm:px-4 py-2.5"
+                                    initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    transition={{ delay: i * 0.03, duration: 0.32, ease: EASE }}
+                                >
                                     <span className="text-[11px] text-faint font-mono w-5 shrink-0 tabular-nums">{i + 1}</span>
-                                    <span className="font-mono text-sm text-zinc-100">{word}</span>
-                                </li>
+                                    {revealed ? (
+                                        <ScrambleText text={word} duration={260 + i * 22} className="font-mono text-sm text-zinc-100" />
+                                    ) : (
+                                        <span className="font-mono text-sm text-zinc-100">{word}</span>
+                                    )}
+                                </motion.li>
                             ))}
                         </ol>
 
-                        {!revealed && (
-                            <button
-                                className="absolute inset-0 flex items-center justify-center cursor-pointer group"
-                                onClick={() => setRevealed(true)}
-                            >
-                                <span className="flex items-center gap-2.5 px-5 py-3 border border-white/20 bg-black/70 backdrop-blur-sm text-sm text-white group-hover:bg-white/10 transition-colors">
-                                    <Eye className="w-4 h-4" />
-                                    Reveal phrase
-                                </span>
-                            </button>
-                        )}
+                        <AnimatePresence>
+                            {!revealed && (
+                                <motion.button
+                                    data-no-press
+                                    className="absolute inset-0 flex items-center justify-center cursor-pointer group"
+                                    onClick={() => setRevealed(true)}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0, scale: 1.04 }}
+                                    transition={{ duration: 0.25 }}
+                                >
+                                    <span className="flex items-center gap-2.5 px-5 py-3 border border-white/20 bg-black/70 backdrop-blur-sm text-sm text-white group-hover:bg-white/10 group-active:scale-95 transition">
+                                        <Eye className="w-[18px] h-[18px] transition-transform duration-300 group-hover:scale-110" />
+                                        Reveal phrase
+                                    </span>
+                                </motion.button>
+                            )}
+                        </AnimatePresence>
                     </div>
 
+                    <AnimatePresence initial={false}>
                     {revealed && (
-                        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-line">
+                        <motion.div
+                            className="flex items-center justify-between gap-2 px-4 sm:px-5 border-t border-line overflow-hidden"
+                            initial={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }}
+                            animate={{ height: "auto", opacity: 1, paddingTop: 12, paddingBottom: 12 }}
+                            exit={{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }}
+                            transition={{ duration: 0.28, ease: EASE }}
+                        >
                             <span className="text-xs text-faint font-mono">{words.length} words</span>
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={() => setRevealed(false)}
-                                    className="flex items-center gap-1.5 text-sm text-muted hover:text-white transition-colors px-3 py-2 cursor-pointer"
+                                    className="flex items-center gap-1.5 text-sm text-muted hover:text-white px-3 py-2 cursor-pointer"
                                 >
-                                    <EyeOff className="w-4 h-4" />
+                                    <EyeSlash className="w-4 h-4" />
                                     Hide
                                 </button>
                                 <button
                                     onClick={copyPhrase}
-                                    className="flex items-center gap-2 text-sm border border-white/15 px-4 py-2 text-zinc-300 hover:text-white hover:border-white/30 transition-colors cursor-pointer"
+                                    className="flex items-center gap-2 text-sm border border-white/15 px-4 py-2 text-zinc-300 hover:text-white hover:border-white/30 cursor-pointer"
                                 >
-                                    {copied ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
-                                    {copied ? <span className="text-safe">Copied</span> : "Copy phrase"}
+                                    <SwapIcon swapKey={copied ? "done" : "copy"}>
+                                        {copied ? <Check weight="bold" className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                                    </SwapIcon>
+                                    <SwapText swapKey={copied ? "done" : "copy"}>
+                                        {copied ? <span className="text-safe">Copied</span> : "Copy phrase"}
+                                    </SwapText>
                                 </button>
                             </div>
-                        </div>
+                        </motion.div>
                     )}
-                </div>
+                    </AnimatePresence>
+                </motion.div>
             )}
         </div>
     );

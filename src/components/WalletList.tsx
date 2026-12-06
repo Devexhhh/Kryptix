@@ -1,8 +1,14 @@
 import { useState } from "react";
-import { Download, Loader2, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { DownloadSimple, CircleNotch, PlusCircle, StackPlus } from "@phosphor-icons/react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { CHAINS, deriveWallet, storageKeys, type ChainId, type DerivedWallet } from "@/lib/derive";
 import { WalletCard, EmptyState } from "./WalletCard";
+import { EASE } from "./motion";
+
+/** Derivation takes a few ms; holding the spinner briefly makes the work legible. */
+const MIN_SPIN_MS = 380;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type StoredWallet = Partial<DerivedWallet> & { publicKey?: string };
 
@@ -23,21 +29,25 @@ export const WalletList = ({ chain, mnemonic }: { chain: ChainId; mnemonic: stri
     const keys = storageKeys(chain);
     const [stored, setStored] = useLocalStorage<StoredWallet[]>(keys.wallets, []);
     const [nextIndex, setNextIndex] = useLocalStorage<number>(keys.index, 0);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState<1 | 5 | null>(null);
+    // Wallets derived during this visit (index → position in its batch), so only they get the entrance effect.
+    const [fresh, setFresh] = useState<Map<number, number>>(() => new Map());
 
     const wallets = normalize(chain, stored);
 
     const addWallets = async (count: number) => {
         if (!mnemonic || loading) return;
-        setLoading(true);
+        setLoading(count === 5 ? 5 : 1);
         try {
-            const fresh = await Promise.all(
-                Array.from({ length: count }, (_, k) => deriveWallet(chain, mnemonic, nextIndex + k)),
-            );
+            const [added] = await Promise.all([
+                Promise.all(Array.from({ length: count }, (_, k) => deriveWallet(chain, mnemonic, nextIndex + k))),
+                wait(MIN_SPIN_MS),
+            ]);
+            setFresh((prev) => new Map([...prev, ...added.map((w, k) => [w.index, k] as const)]));
             setNextIndex(nextIndex + count);
-            setStored([...wallets, ...fresh]);
+            setStored([...wallets, ...added]);
         } finally {
-            setLoading(false);
+            setLoading(null);
         }
     };
 
@@ -74,41 +84,63 @@ export const WalletList = ({ chain, mnemonic }: { chain: ChainId; mnemonic: stri
                     {wallets.length > 0 && (
                         <button
                             onClick={exportAddresses}
-                            className="flex items-center gap-2 px-3.5 py-2.5 text-sm text-muted hover:text-white transition-colors cursor-pointer"
+                            className="group flex items-center gap-2 px-3.5 py-2.5 text-sm text-muted hover:text-white cursor-pointer"
                             title="Download addresses and paths as JSON. Private keys are not included."
                         >
-                            <Download className="w-4 h-4" />
+                            <DownloadSimple className="w-4 h-4 transition-transform duration-300 group-hover:translate-y-0.5" />
                             Export addresses
                         </button>
                     )}
                     <button
                         onClick={() => addWallets(5)}
-                        disabled={loading}
-                        className="px-3.5 py-2.5 border border-line text-sm text-zinc-300 hover:text-white hover:border-white/30 transition-colors disabled:opacity-40 cursor-pointer"
+                        disabled={loading !== null}
+                        className="flex items-center gap-2 px-3.5 py-2.5 border border-line text-sm text-zinc-300 hover:text-white hover:border-white/30 disabled:opacity-40 cursor-pointer"
                     >
+                        {loading === 5 ? <CircleNotch weight="bold" className="w-4 h-4 animate-spin" /> : <StackPlus className="w-4 h-4" />}
                         Add 5
                     </button>
                     <button
                         onClick={() => addWallets(1)}
-                        disabled={loading}
-                        className="flex items-center justify-center gap-2 px-5 py-2.5 border border-white/20 text-sm font-medium text-white hover:bg-white/[0.06] transition-colors disabled:opacity-40 cursor-pointer"
+                        disabled={loading !== null}
+                        className="group flex items-center justify-center gap-2 px-5 py-2.5 border border-white/20 text-sm font-medium text-white hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
                     >
-                        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                        Add wallet
+                        {loading === 1 ? (
+                            <CircleNotch weight="bold" className="w-4 h-4 animate-spin" />
+                        ) : (
+                            <PlusCircle className="w-4 h-4 transition-transform duration-300 group-hover:rotate-90" />
+                        )}
+                        {loading === 1 ? "Deriving…" : "Add wallet"}
                     </button>
                 </div>
             </div>
 
-            <div className="space-y-3">
-                {wallets.map((wallet, i) => (
-                    <WalletCard
-                        key={`${wallet.index}-${wallet.address}`}
-                        wallet={wallet}
-                        position={i + 1}
-                        chain={meta}
-                        onRemove={() => removeWallet(wallet.index)}
-                    />
-                ))}
+            <div className="flex flex-col">
+                <AnimatePresence initial={false}>
+                    {wallets.map((wallet, i) => {
+                        const batchPos = fresh.get(wallet.index);
+                        return (
+                            <motion.div
+                                key={`${wallet.index}-${wallet.address}`}
+                                layout
+                                initial={{ opacity: 0, y: 16, scale: 0.98, height: 0 }}
+                                animate={{ opacity: 1, y: 0, scale: 1, height: "auto" }}
+                                exit={{ opacity: 0, x: -24, height: 0, transition: { duration: 0.28, ease: EASE } }}
+                                transition={{ duration: 0.4, ease: EASE, delay: (batchPos ?? 0) * 0.07 }}
+                                className="overflow-hidden"
+                            >
+                                <div className="pb-3">
+                                    <WalletCard
+                                        wallet={wallet}
+                                        position={i + 1}
+                                        chain={meta}
+                                        fresh={batchPos !== undefined}
+                                        onRemove={() => removeWallet(wallet.index)}
+                                    />
+                                </div>
+                            </motion.div>
+                        );
+                    })}
+                </AnimatePresence>
             </div>
 
             {wallets.length === 0 && <EmptyState color={meta.color} message={`Add your first ${meta.name} wallet`} />}

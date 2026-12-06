@@ -17,8 +17,8 @@ export function useHashRoute() {
     }, []);
 
     const navigate = (to: Route) => {
+        // Scrolling back to the top happens once the outgoing page has animated away (see App).
         window.location.hash = to === "app" ? "/app" : "/";
-        window.scrollTo({ top: 0 });
     };
 
     return [route, navigate] as const;
