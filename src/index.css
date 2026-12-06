@@ -1,21 +1,102 @@
 @import "tailwindcss";
 
+@theme {
+    --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+    --color-ink: #000000;
+    --color-paper: #ededef;
+    --color-muted: #8a8f98;
+    --color-faint: #52565e;
+    --color-line: rgb(255 255 255 / 0.08);
+    --color-safe: #34d399;
+    --color-sol: #9945ff;
+    --color-eth: #627eea;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        background: var(--color-ink);
+        color: var(--color-paper);
+        font-family: var(--font-sans);
+        font-feature-settings: "ss01", "cv11";
+    }
+
+    ::selection {
+        background: rgb(255 255 255 / 0.14);
+    }
+
+    :focus-visible {
+        outline: 2px solid rgb(255 255 255 / 0.7);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+    }
+}
+
 @layer utilities {
     .animate-fade-in-up {
         animation: fadeInUp 0.5s ease-out forwards;
     }
+
+    .rail {
+        @apply mx-auto w-full max-w-6xl;
+    }
 }
-
-
 
 @keyframes fadeInUp {
     from {
         opacity: 0;
-        transform: translateY(20px);
+        transform: translateY(12px);
     }
 
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+/* <details> accordion marker */
+details>summary {
+    list-style: none;
+}
+
+details>summary::-webkit-details-marker {
+    display: none;
+}
+
+/*
+ * Press feedback for every control. Unlayered on purpose: Tailwind's
+ * `transition-colors` utility would otherwise drop `scale` from the transition.
+ */
+button:not(:disabled),
+a[href] {
+    transition-property: color, background-color, border-color, opacity, box-shadow, scale, translate;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:not(:disabled):not([data-no-press]):active,
+a[href]:active {
+    scale: 0.96;
+    transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    button:not(:disabled):active,
+    a[href]:active {
+        scale: none;
     }
 }
