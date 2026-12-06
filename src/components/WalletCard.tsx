@@ -1,145 +1,148 @@
-export function WalletCard({
-    index, address, privateKey, accentColor,
-    isRevealed, onToggleReveal, copiedField, onCopy, onRemove,
-}: {
-    index: number;
-    address: string;
-    privateKey: string;
-    accentColor: string;
-    isRevealed: boolean;
-    onToggleReveal: () => void;
-    copiedField: string | null;
-    onCopy: (text: string, label: string) => void;
+import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { Check, Copy, ExternalLink, Eye, EyeOff, QrCode, Trash2, Wallet as WalletIcon } from "lucide-react";
+import type { ChainMeta, DerivedWallet } from "@/lib/derive";
+
+interface WalletCardProps {
+    wallet: DerivedWallet;
+    position: number;
+    chain: ChainMeta;
     onRemove: () => void;
-}) {
-    const addrLabel = `addr-${index}`;
-    const keyLabel = `key-${index}`;
+}
+
+export function WalletCard({ wallet, position, chain, onRemove }: WalletCardProps) {
+    const [revealed, setRevealed] = useState(false);
+    const [showQr, setShowQr] = useState(false);
+    const [copied, setCopied] = useState<"address" | "key" | null>(null);
+    const [confirmRemove, setConfirmRemove] = useState(false);
+
+    const copy = (text: string, field: "address" | "key") => {
+        navigator.clipboard.writeText(text);
+        setCopied(field);
+        setTimeout(() => setCopied(null), 1800);
+    };
+
+    const remove = () => {
+        if (confirmRemove) return onRemove();
+        setConfirmRemove(true);
+        setTimeout(() => setConfirmRemove(false), 3000);
+    };
 
     return (
-        <div className="border border-white/10 hover:border-white/20 transition-colors duration-200">
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-white/[0.07] bg-white/[0.015]">
-                <div className="flex items-center gap-2.5 sm:gap-3">
-                    <div
-                        className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center text-xs font-bold border shrink-0"
-                        style={{ borderColor: `${accentColor}40`, color: accentColor, backgroundColor: `${accentColor}10` }}
+        <article className="border border-line hover:border-white/15 transition-colors">
+            <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-white/[0.06] bg-white/[0.015]">
+                <div className="flex items-center gap-3 min-w-0">
+                    <span
+                        className="w-7 h-7 flex items-center justify-center text-xs font-semibold border shrink-0 tabular-nums"
+                        style={{ borderColor: `${chain.color}40`, color: chain.color, backgroundColor: `${chain.color}12` }}
                     >
-                        {index + 1}
-                    </div>
-                    <span className="text-sm sm:text-base font-semibold text-white">Wallet {index + 1}</span>
+                        {position}
+                    </span>
+                    <span className="text-sm sm:text-base font-semibold text-white">Wallet {position}</span>
+                    <code className="hidden sm:block text-xs text-faint font-mono truncate">{wallet.path}</code>
                 </div>
-                <div className="flex items-center gap-2 sm:gap-3">
-                    <span className="hidden sm:block text-xs text-zinc-700 font-mono">index / {index}</span>
-                    <button
-                        onClick={onRemove}
-                        className="p-1.5 text-zinc-700 hover:text-red-400 transition-colors border border-transparent hover:border-red-400/20"
-                        title="Remove wallet"
+                <div className="flex items-center gap-0.5 shrink-0">
+                    <IconButton label={showQr ? "Hide QR code" : "Show address QR code"} onClick={() => setShowQr((v) => !v)} active={showQr}>
+                        <QrCode className="w-4 h-4" />
+                    </IconButton>
+                    <a
+                        href={chain.explorer(wallet.address)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1.5 text-faint hover:text-zinc-200 transition-colors"
+                        title={`Open in ${chain.name} explorer`}
+                        aria-label={`Open in ${chain.name} explorer`}
                     >
-                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
+                        <ExternalLink className="w-4 h-4" />
+                    </a>
+                    <button
+                        onClick={remove}
+                        className={`ml-1 flex items-center gap-1.5 p-1.5 text-xs transition-colors cursor-pointer ${confirmRemove ? "text-red-400" : "text-faint hover:text-red-400"}`}
+                        title="Remove wallet"
+                        aria-label="Remove wallet"
+                    >
+                        <Trash2 className="w-4 h-4" />
+                        {confirmRemove && <span>Remove?</span>}
                     </button>
                 </div>
-            </div>
+            </header>
 
-            {/* Fields */}
-            <div className="divide-y divide-white/[0.06]">
-                <KeyField
-                    label="Address"
-                    value={address}
-                    revealed={true}
-                    copyLabel={addrLabel}
-                    copied={copiedField === addrLabel}
-                    onCopy={() => onCopy(address, addrLabel)}
-                    truncate
-                />
-                <KeyField
-                    label="Private Key"
-                    value={privateKey}
-                    revealed={isRevealed}
-                    copyLabel={keyLabel}
-                    copied={copiedField === keyLabel}
-                    onCopy={() => onCopy(privateKey, keyLabel)}
-                    onToggle={onToggleReveal}
-                    sensitive
-                />
+            <div className="flex">
+                <div className="flex-1 min-w-0 divide-y divide-white/[0.06]">
+                    <Field label="Address">
+                        <span className="flex-1 font-mono text-xs sm:text-sm text-zinc-200 break-all">{wallet.address}</span>
+                        <IconButton label="Copy address" onClick={() => copy(wallet.address, "address")}>
+                            {copied === "address" ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                        </IconButton>
+                    </Field>
+                    <Field label="Private key">
+                        <span
+                            className={`flex-1 font-mono text-xs sm:text-sm min-w-0 ${revealed ? "text-zinc-200 break-all" : "text-faint tracking-[0.15em] truncate"}`}
+                        >
+                            {revealed ? wallet.privateKey : "•".repeat(32)}
+                        </span>
+                        <IconButton label={revealed ? "Hide private key" : "Reveal private key"} onClick={() => setRevealed((v) => !v)}>
+                            {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </IconButton>
+                        <IconButton label="Copy private key" onClick={() => copy(wallet.privateKey, "key")}>
+                            {copied === "key" ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                        </IconButton>
+                    </Field>
+                </div>
+
+                {showQr && (
+                    <div className="hidden sm:flex flex-col items-center justify-center gap-2 p-4 border-l border-line animate-fade-in-up">
+                        <div className="bg-white p-2">
+                            <QRCodeSVG value={wallet.address} size={104} level="M" />
+                        </div>
+                        <span className="text-[11px] text-faint">Scan to receive</span>
+                    </div>
+                )}
             </div>
+            {showQr && (
+                <div className="sm:hidden flex flex-col items-center gap-2 p-4 border-t border-line">
+                    <div className="bg-white p-2">
+                        <QRCodeSVG value={wallet.address} size={140} level="M" />
+                    </div>
+                    <span className="text-[11px] text-faint">Scan to receive</span>
+                </div>
+            )}
+        </article>
+    );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <div className="flex items-start sm:items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3">
+            <span className="text-xs text-muted w-20 shrink-0 pt-0.5 sm:pt-0">{label}</span>
+            {children}
         </div>
     );
 }
 
-function KeyField({
-    label, value, revealed, copied, onCopy, onToggle, sensitive, truncate,
-}: {
-    label: string; value: string; revealed: boolean;
-    copyLabel: string; copied: boolean;
-    onCopy: () => void; onToggle?: () => void;
-    sensitive?: boolean; truncate?: boolean;
-}) {
-    // Shorter truncation on mobile
-    const display = !revealed
-        ? "•".repeat(32)
-        : truncate
-            ? `${value.slice(0, 14)}...${value.slice(-6)}`
-            : value;
-
+function IconButton({ label, onClick, active, children }: { label: string; onClick: () => void; active?: boolean; children: React.ReactNode }) {
     return (
-        <div className="flex items-center gap-2 sm:gap-4 px-4 sm:px-5 py-3 sm:py-4">
-            <span className="text-[10px] sm:text-xs text-zinc-600 font-mono uppercase tracking-wider w-14 sm:w-20 shrink-0">{label}</span>
-            <span className={`flex-1 font-mono text-xs sm:text-sm truncate transition-all ${revealed ? "text-zinc-200" : "text-zinc-700 tracking-[0.12em] sm:tracking-[0.15em]"}`}>
-                {display}
-            </span>
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                {sensitive && onToggle && (
-                    <button
-                        onClick={onToggle}
-                        className="p-1 sm:p-1.5 text-zinc-700 hover:text-zinc-300 transition-colors"
-                        title={revealed ? "Hide" : "Reveal"}
-                    >
-                        {revealed ? (
-                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                            </svg>
-                        ) : (
-                            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                        )}
-                    </button>
-                )}
-                <button
-                    onClick={onCopy}
-                    className="p-1 sm:p-1.5 text-zinc-700 hover:text-zinc-300 transition-colors"
-                    title="Copy"
-                >
-                    {copied ? (
-                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                        </svg>
-                    ) : (
-                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                        </svg>
-                    )}
-                </button>
-            </div>
-        </div>
+        <button
+            onClick={onClick}
+            title={label}
+            aria-label={label}
+            className={`p-1.5 shrink-0 transition-colors cursor-pointer ${active ? "text-white" : "text-faint hover:text-zinc-200"}`}
+        >
+            {children}
+        </button>
     );
 }
 
 export function EmptyState({ color, message }: { color: string; message: string }) {
     return (
-        <div className="border border-dashed border-white/[0.08] py-10 sm:py-14 flex flex-col items-center justify-center gap-3">
-            <div
-                className="w-10 h-10 sm:w-12 sm:h-12 border flex items-center justify-center"
-                style={{ borderColor: `${color}30`, backgroundColor: `${color}08` }}
+        <div className="border border-dashed border-white/[0.08] py-12 sm:py-14 flex flex-col items-center justify-center gap-3">
+            <span
+                className="w-11 h-11 border flex items-center justify-center"
+                style={{ borderColor: `${color}30`, backgroundColor: `${color}0a`, color }}
             >
-                <svg className="w-5 h-5 sm:w-6 sm:h-6" style={{ color }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18-3a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3m18 0V6" />
-                </svg>
-            </div>
-            <p className="text-xs sm:text-sm text-zinc-600">{message}</p>
+                <WalletIcon className="w-5 h-5" strokeWidth={1.5} />
+            </span>
+            <p className="text-sm text-muted">{message}</p>
         </div>
     );
 }

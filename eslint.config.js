@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // React Bits components are vendored verbatim from reactbits.dev
+  globalIgnores(['dist', 'src/components/reactbits']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

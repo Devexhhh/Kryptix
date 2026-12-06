@@ -1,19 +1,66 @@
 import { useState } from "react";
-import { generateMnemonic } from "bip39";
+import { generateMnemonic, validateMnemonic, wordlists } from "bip39";
+import { AlertTriangle, Check, Copy, Eye, EyeOff, KeyRound, RefreshCw, Upload } from "lucide-react";
 
 interface SeedPhraseGeneratorProps {
-    chain: "solana" | "ethereum";
     mnemonic: string;
     setMnemonic: (m: string) => void;
 }
 
+type Mode = "generate" | "import";
+const STRENGTH = { 12: 128, 24: 256 } as const;
+
 export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGeneratorProps) => {
     const [revealed, setRevealed] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [mode, setMode] = useState<Mode>("generate");
+    const [wordCount, setWordCount] = useState<12 | 24>(12);
+    const [importText, setImportText] = useState("");
+    const [importError, setImportError] = useState<string | null>(null);
+    const [confirmReplace, setConfirmReplace] = useState(false);
 
-    const generate = () => {
-        setMnemonic(generateMnemonic());
-        setRevealed(false);
+    const words = mnemonic ? mnemonic.split(" ") : [];
+
+    // Replacing a phrase wipes its derived wallets, so ask twice.
+    const guard = (fn: () => void) => {
+        if (mnemonic && !confirmReplace) {
+            setConfirmReplace(true);
+            setTimeout(() => setConfirmReplace(false), 3500);
+            return;
+        }
+        setConfirmReplace(false);
+        fn();
+    };
+
+    const generate = () =>
+        guard(() => {
+            setMnemonic(generateMnemonic(STRENGTH[wordCount]));
+            setRevealed(false);
+        });
+
+    const importPhrase = () => {
+        const cleaned = importText.trim().toLowerCase().split(/\s+/).join(" ");
+        const count = cleaned ? cleaned.split(" ").length : 0;
+        if (![12, 15, 18, 21, 24].includes(count)) {
+            setImportError(`A recovery phrase has 12 or 24 words. You entered ${count}.`);
+            return;
+        }
+        const unknown = cleaned.split(" ").find((w) => !wordlists.english.includes(w));
+        if (unknown) {
+            setImportError(`"${unknown}" isn't in the BIP-39 English word list. Check the spelling.`);
+            return;
+        }
+        if (!validateMnemonic(cleaned)) {
+            setImportError("The checksum doesn't match. One of the words is probably wrong or out of order.");
+            return;
+        }
+        guard(() => {
+            setMnemonic(cleaned);
+            setImportText("");
+            setImportError(null);
+            setRevealed(false);
+            setMode("generate");
+        });
     };
 
     const copyPhrase = () => {
@@ -22,112 +69,151 @@ export const SeedPhraseGenerator = ({ mnemonic, setMnemonic }: SeedPhraseGenerat
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const words = mnemonic ? mnemonic.split(" ") : [];
-
     return (
-        <div className="space-y-4 sm:space-y-5">
-            {/* Action row — wrap on very small screens */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h2 className="text-lg sm:text-xl font-semibold text-white">
-                        {mnemonic ? "Your Recovery Phrase" : "Generate a Seed Phrase"}
+                    <h2 className="text-lg sm:text-xl font-semibold text-white tracking-tight">
+                        {mnemonic ? "Your recovery phrase" : "Create or import a phrase"}
                     </h2>
-                    <p className="text-xs sm:text-sm text-zinc-500 mt-1">
+                    <p className="text-sm text-muted mt-1 max-w-md">
                         {mnemonic
-                            ? "Store this offline. Never share it with anyone."
-                            : "Creates a new BIP-39 mnemonic locally in your browser."}
+                            ? "Write it down on paper and keep it offline. Anyone who sees it controls every wallet below."
+                            : "Generate a new BIP-39 phrase, or bring one you already have."}
                     </p>
                 </div>
-                <button
-                    onClick={generate}
-                    className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-black text-sm font-semibold hover:bg-zinc-100 transition-colors shrink-0 w-full sm:w-auto cursor-pointer"
-                >
-                    {mnemonic ? (
-                        <>
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            Regenerate
-                        </>
-                    ) : (
-                        <>
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                            </svg>
-                            Generate Phrase
-                        </>
-                    )}
-                </button>
+
+                <div className="flex border border-line shrink-0 self-start" role="tablist" aria-label="Phrase source">
+                    {(["generate", "import"] as const).map((m) => (
+                        <button
+                            key={m}
+                            role="tab"
+                            aria-selected={mode === m}
+                            onClick={() => { setMode(m); setImportError(null); }}
+                            className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${mode === m ? "bg-white text-black" : "text-muted hover:text-white"}`}
+                        >
+                            {m === "generate" ? <KeyRound className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
+                            {m === "generate" ? "Generate" : "Import"}
+                        </button>
+                    ))}
+                </div>
             </div>
 
+            {mode === "generate" && (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex items-center gap-3 text-sm text-muted">
+                        <span>Length</span>
+                        <div className="flex border border-line">
+                            {([12, 24] as const).map((n) => (
+                                <button
+                                    key={n}
+                                    onClick={() => setWordCount(n)}
+                                    aria-pressed={wordCount === n}
+                                    className={`px-3 py-1.5 font-mono text-xs transition-colors cursor-pointer ${wordCount === n ? "bg-white/10 text-white" : "hover:text-white"}`}
+                                >
+                                    {n} words
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <button
+                        onClick={generate}
+                        className={`sm:ml-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
+                    >
+                        <RefreshCw className="w-4 h-4" />
+                        {confirmReplace ? "Replaces phrase and wallets. Click again" : mnemonic ? "Generate new phrase" : "Generate phrase"}
+                    </button>
+                </div>
+            )}
+
+            {mode === "import" && (
+                <div className="space-y-3">
+                    <label htmlFor="import-phrase" className="text-sm text-muted">
+                        Paste or type your 12 or 24 words, separated by spaces
+                    </label>
+                    <textarea
+                        id="import-phrase"
+                        value={importText}
+                        onChange={(e) => { setImportText(e.target.value); setImportError(null); }}
+                        rows={3}
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="w-full bg-white/[0.02] border border-line focus:border-white/30 outline-none p-3.5 font-mono text-sm text-zinc-200 resize-none placeholder:text-faint"
+                        placeholder="word1 word2 word3 …"
+                    />
+                    {importError && (
+                        <p className="text-sm text-red-400 flex items-start gap-2" role="alert">
+                            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                            {importError}
+                        </p>
+                    )}
+                    <div className="flex justify-end">
+                        <button
+                            onClick={importPhrase}
+                            disabled={!importText.trim()}
+                            className={`flex items-center gap-2 px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${confirmReplace ? "bg-red-500/15 text-red-300 border border-red-500/40" : "bg-white text-black hover:bg-zinc-200"}`}
+                        >
+                            <Upload className="w-4 h-4" />
+                            {confirmReplace ? "Replaces phrase and wallets. Click again" : "Import phrase"}
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {mnemonic && (
-                <div className="border border-white/10">
-                    {/* Warning */}
-                    <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 border-b border-white/10 bg-amber-500/5">
-                        <svg className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                        </svg>
-                        <span className="text-xs sm:text-sm text-amber-400/90">
-                            Never share your seed phrase. Anyone with access controls all your wallets.
+                <div className="border border-line">
+                    <div className="flex items-start sm:items-center gap-3 px-4 sm:px-5 py-3 border-b border-line bg-amber-500/[0.04]">
+                        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                        <span className="text-sm text-amber-300/90">
+                            Never paste this phrase into a website or share it in a message.
                         </span>
                     </div>
 
-                    {/* Word grid — 2 cols on mobile, 3 on sm, 4 on md+ */}
                     <div className="relative p-3 sm:p-5">
-                        <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 sm:gap-2 transition-all duration-300 ${!revealed ? "blur-md select-none pointer-events-none" : ""}`}>
+                        <ol
+                            className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 sm:gap-2 transition-[filter] duration-300 ${!revealed ? "blur-md select-none pointer-events-none" : ""}`}
+                            aria-hidden={!revealed}
+                        >
                             {words.map((word, i) => (
-                                <div key={i} className="flex items-center gap-2 sm:gap-3 border border-white/[0.07] bg-white/[0.02] px-3 sm:px-4 py-2.5 sm:py-3">
-                                    <span className="text-[10px] sm:text-xs text-zinc-700 font-mono w-4 sm:w-5 shrink-0 tabular-nums">{i + 1}</span>
-                                    <span className="text-sm sm:text-base font-medium text-zinc-200">{word}</span>
-                                </div>
+                                <li key={i} className="flex items-center gap-3 border border-white/[0.07] bg-white/[0.02] px-3 sm:px-4 py-2.5">
+                                    <span className="text-[11px] text-faint font-mono w-5 shrink-0 tabular-nums">{i + 1}</span>
+                                    <span className="font-mono text-sm text-zinc-100">{word}</span>
+                                </li>
                             ))}
-                        </div>
+                        </ol>
 
                         {!revealed && (
-                            <div
-                                className="absolute inset-0 flex items-center justify-center cursor-pointer"
+                            <button
+                                className="absolute inset-0 flex items-center justify-center cursor-pointer group"
                                 onClick={() => setRevealed(true)}
                             >
-                                <div className="flex items-center gap-2 sm:gap-2.5 px-4 sm:px-5 py-2.5 sm:py-3 border border-white/20 bg-black/60 backdrop-blur-sm text-sm sm:text-base text-white hover:bg-white/10 transition-colors">
-                                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                    Tap to reveal phrase
-                                </div>
-                            </div>
+                                <span className="flex items-center gap-2.5 px-5 py-3 border border-white/20 bg-black/70 backdrop-blur-sm text-sm text-white group-hover:bg-white/10 transition-colors">
+                                    <Eye className="w-4 h-4" />
+                                    Reveal phrase
+                                </span>
+                            </button>
                         )}
                     </div>
 
-                    {/* Footer actions */}
                     {revealed && (
-                        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3 border-t border-white/10">
-                            <button
-                                onClick={() => setRevealed(false)}
-                                className="text-xs sm:text-sm text-zinc-600 hover:text-zinc-300 transition-colors px-3 sm:px-4 py-2"
-                            >
-                                Hide
-                            </button>
-                            <button
-                                onClick={copyPhrase}
-                                className="flex items-center gap-2 text-xs sm:text-sm border border-white/15 px-3 sm:px-4 py-2 text-zinc-300 hover:text-white hover:border-white/30 transition-colors"
-                            >
-                                {copied ? (
-                                    <>
-                                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                        <span className="text-emerald-400">Copied!</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                        </svg>
-                                        Copy phrase
-                                    </>
-                                )}
-                            </button>
+                        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t border-line">
+                            <span className="text-xs text-faint font-mono">{words.length} words</span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    onClick={() => setRevealed(false)}
+                                    className="flex items-center gap-1.5 text-sm text-muted hover:text-white transition-colors px-3 py-2 cursor-pointer"
+                                >
+                                    <EyeOff className="w-4 h-4" />
+                                    Hide
+                                </button>
+                                <button
+                                    onClick={copyPhrase}
+                                    className="flex items-center gap-2 text-sm border border-white/15 px-4 py-2 text-zinc-300 hover:text-white hover:border-white/30 transition-colors cursor-pointer"
+                                >
+                                    {copied ? <Check className="w-4 h-4 text-safe" /> : <Copy className="w-4 h-4" />}
+                                    {copied ? <span className="text-safe">Copied</span> : "Copy phrase"}
+                                </button>
+                            </div>
                         </div>
                     )}
                 </div>
