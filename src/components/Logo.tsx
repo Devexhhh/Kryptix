@@ -1,14 +1,14 @@
 export function Logo({ size = 28 }: { size?: number }) {
     return (
-        <span
-            className="inline-flex items-center justify-center bg-white shrink-0"
+        <img
+            src="/logo-mark.png"
+            alt=""
+            width={size}
+            height={size}
+            className="shrink-0 select-none"
             style={{ width: size, height: size }}
-            aria-hidden
-        >
-            <svg viewBox="0 0 24 24" style={{ width: size * 0.58, height: size * 0.58 }} fill="none" stroke="#000" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-            </svg>
-        </span>
+            draggable={false}
+        />
     );
 }
 
